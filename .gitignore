@@ -1,1 +1,11 @@
 node_modules
+dist
+.env
+.env.local
+*.tsbuildinfo
+.DS_Store
+.agents
+.claude
+.cursor
+.devin
+README.md.bak
