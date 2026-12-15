@@ -6,8 +6,15 @@ import cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
+
+  // Env: comma-separated allowlist, e.g. "http://localhost:3000,https://client-dev…"
+  const corsOrigin =
+    process.env.CORS_ORIGIN?.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean) ?? [];
+
   app.enableCors({
-    origin: 'http://localhost:3000',
+    origin: corsOrigin.length > 0 ? corsOrigin : 'http://localhost:3000',
     credentials: true,
   });
 

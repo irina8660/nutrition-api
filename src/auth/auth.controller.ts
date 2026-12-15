@@ -9,8 +9,15 @@ import {
   Res,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import type { Response } from 'express';
+import type { CookieOptions, Response } from 'express';
 import type { Request } from 'express';
+
+/** Cross-site FE↔API (localhost / client-dev → api-dev): None + Secure required. */
+const ACCESS_TOKEN_COOKIE: CookieOptions = {
+  httpOnly: true,
+  sameSite: 'none',
+  secure: true,
+};
 
 @Controller('auth')
 export class AuthController {
@@ -32,10 +39,7 @@ export class AuthController {
       body.password,
       body.name,
     );
-    res.cookie('access_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-    });
+    res.cookie('access_token', token, ACCESS_TOKEN_COOKIE);
     return { ok: true };
   }
 
@@ -49,10 +53,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { token } = await this.authService.login(body.email, body.password);
-    res.cookie('access_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-    });
+    res.cookie('access_token', token, ACCESS_TOKEN_COOKIE);
     return { ok: true };
   }
 
@@ -64,10 +65,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie('access_token', {
-      httpOnly: true,
-      sameSite: 'lax',
-    });
+    res.clearCookie('access_token', ACCESS_TOKEN_COOKIE);
     return { ok: true };
   }
 }
