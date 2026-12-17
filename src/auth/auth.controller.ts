@@ -7,21 +7,37 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { CookieOptions, Response } from 'express';
 import type { Request } from 'express';
+import { JwtAuthGuard } from './jwt.auth.guard';
+import { CurrentUser } from './current-user.decorator';
+import {
+  loginSchema,
+  registerSchema,
+  type LoginDto,
+  type RegisterDto,
+} from './auth.schemas';
+
+const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000;
+const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Cross-site FE↔API (localhost / client-dev → api-dev): None + Secure required. */
 const ACCESS_TOKEN_COOKIE: CookieOptions = {
+  path: '/',
   httpOnly: true,
   sameSite: 'none',
   secure: true,
+  maxAge: ACCESS_TOKEN_MAX_AGE_MS,
 };
 const REFRESH_TOKEN_COOKIE: CookieOptions = {
+  path: '/',
   httpOnly: true,
   sameSite: 'none',
   secure: true,
+  maxAge: REFRESH_TOKEN_MAX_AGE_MS,
 };
 
 @Controller('auth')
@@ -31,12 +47,7 @@ export class AuthController {
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   async register(
-    @Body()
-    body: {
-      name?: string;
-      email: string;
-      password: string;
-    },
+    @Body({ schema: registerSchema }) body: RegisterDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const { accessToken, refreshToken } = await this.authService.register(
@@ -51,11 +62,7 @@ export class AuthController {
 
   @Post('login')
   async logIn(
-    @Body()
-    body: {
-      email: string;
-      password: string;
-    },
+    @Body({ schema: loginSchema }) body: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const { accessToken, refreshToken } = await this.authService.login(
@@ -68,8 +75,9 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@Req() req: Request) {
-    return this.authService.me(req.cookies?.access_token);
+  @UseGuards(JwtAuthGuard)
+  me(@CurrentUser() user: { sub: string }) {
+    return this.authService.me(user.sub);
   }
 
   @Post('logout')
