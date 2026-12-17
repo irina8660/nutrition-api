@@ -18,6 +18,11 @@ const ACCESS_TOKEN_COOKIE: CookieOptions = {
   sameSite: 'none',
   secure: true,
 };
+const REFRESH_TOKEN_COOKIE: CookieOptions = {
+  httpOnly: true,
+  sameSite: 'none',
+  secure: true,
+};
 
 @Controller('auth')
 export class AuthController {
@@ -34,12 +39,13 @@ export class AuthController {
     },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { token } = await this.authService.register(
+    const { accessToken, refreshToken } = await this.authService.register(
       body.email,
       body.password,
       body.name,
     );
-    res.cookie('access_token', token, ACCESS_TOKEN_COOKIE);
+    res.cookie('access_token', accessToken, ACCESS_TOKEN_COOKIE);
+    res.cookie('refresh_token', refreshToken, REFRESH_TOKEN_COOKIE);
     return { ok: true };
   }
 
@@ -52,8 +58,12 @@ export class AuthController {
     },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { token } = await this.authService.login(body.email, body.password);
-    res.cookie('access_token', token, ACCESS_TOKEN_COOKIE);
+    const { accessToken, refreshToken } = await this.authService.login(
+      body.email,
+      body.password,
+    );
+    res.cookie('access_token', accessToken, ACCESS_TOKEN_COOKIE);
+    res.cookie('refresh_token', refreshToken, REFRESH_TOKEN_COOKIE);
     return { ok: true };
   }
 
@@ -64,8 +74,23 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.authService.logout(req.cookies?.refresh_token);
     res.clearCookie('access_token', ACCESS_TOKEN_COOKIE);
+    res.clearCookie('refresh_token', REFRESH_TOKEN_COOKIE);
+    return { ok: true };
+  }
+
+  @Post('refresh')
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { accessToken, refreshToken } = await this.authService.refresh(
+      req.cookies?.refresh_token,
+    );
+    res.cookie('access_token', accessToken, ACCESS_TOKEN_COOKIE);
+    res.cookie('refresh_token', refreshToken, REFRESH_TOKEN_COOKIE);
     return { ok: true };
   }
 }
