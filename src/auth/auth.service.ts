@@ -32,24 +32,9 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  async me(token: string | undefined) {
-    if (!token) {
-      throw new UnauthorizedException('Not authenticated');
-    }
-    const SECRET = process.env.JWT_SECRET;
-    if (!SECRET) {
-      throw new UnauthorizedException('JWT secret is not set');
-    }
-
-    let payload: { sub: string };
-    try {
-      payload = jwt.verify(token, SECRET) as { sub: string };
-    } catch {
-      throw new UnauthorizedException('Invalid token');
-    }
-
+  async me(userId: string) {
     const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
+      where: { id: userId },
       omit: { password: true },
     });
 

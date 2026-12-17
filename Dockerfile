@@ -11,4 +11,5 @@ RUN npx prisma generate
 RUN npm run build
 
 EXPOSE 3001
-CMD ["node", "dist/main.js"]
+# Apply pending migrations against runtime DATABASE_URL, then start the API.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]

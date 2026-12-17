@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import 'dotenv/config';
 import cookieParser from 'cookie-parser';
@@ -6,6 +7,7 @@ import cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   // Env: comma-separated allowlist, e.g. "http://localhost:3000,https://client-dev…"
   const corsOrigin =
