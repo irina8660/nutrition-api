@@ -12,6 +12,16 @@ enum Role {
     ADMIN
 }
 
+model RefreshToken {
+  id String @id  @default(uuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields: [userId],references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now()) 
+}
+
 
 model User {
     id String @id @default(uuid())
@@ -21,4 +31,5 @@ model User {
     role Role @default(USER)
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
+    refreshTokens RefreshToken[]
 }
