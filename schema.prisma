@@ -32,4 +32,15 @@ model User {
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
     refreshTokens RefreshToken[]
+    chatMessages ChatMessage[]
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  text      String
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
