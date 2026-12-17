@@ -1,7 +1,7 @@
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
-import 'dotenv/config';
 import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
