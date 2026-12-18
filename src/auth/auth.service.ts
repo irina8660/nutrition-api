@@ -1,9 +1,14 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { Role } from '../generated/prisma/enums';
 import { createHash, randomBytes } from 'crypto';
+import { PrismaClientKnownRequestError } from '../generated/prisma/internal/prismaNamespace';
 
 @Injectable()
 export class AuthService {
@@ -12,21 +17,31 @@ export class AuthService {
   async register(email: string, password: string, name?: string) {
     const hash = await bcrypt.hash(password, 10);
 
-    const user = await this.prisma.user.create({
-      data: { email, password: hash, name },
-      omit: { password: true },
-    });
-    return this.issueTokens(user);
+    try {
+      const user = await this.prisma.user.create({
+        data: { email, password: hash, name },
+        omit: { password: true },
+      });
+      return this.issueTokens(user);
+    } catch (error) {
+      if (error instanceof PrismaClientKnownRequestError) {
+        if (error.code === 'P2002') {
+          throw new ConflictException('This email is already used');
+        }
+      }
+
+      throw error;
+    }
   }
 
   async login(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
-      throw new UnauthorizedException('User not found');
+      throw new UnauthorizedException('Invalid email or password');
     }
     const match = await bcrypt.compare(password, user.password);
     if (!match) {
-      throw new UnauthorizedException('Enter valid email or password');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     return this.issueTokens(user);
@@ -48,26 +63,44 @@ export class AuthService {
     if (!token) {
       throw new UnauthorizedException('Not authenticated');
     }
+
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
     });
-    if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+
+    // A: unknown token
+    if (!stored) {
       throw new UnauthorizedException('Invalid token');
     }
+
+    // B: expired
+    if (stored.expiresAt < new Date()) {
+      throw new UnauthorizedException('Invalid token');
+    }
+
+    // C: reuse of an already-revoked refresh → kill all sessions
+    if (stored.revokedAt) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: stored.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw new UnauthorizedException('Invalid token');
+    }
+
+    // D: valid one-time refresh → rotate
     await this.prisma.refreshToken.update({
       where: { id: stored.id },
       data: { revokedAt: new Date() },
     });
 
     const user = await this.prisma.user.findUnique({
-      where: {
-        id: stored.userId,
-      },
+      where: { id: stored.userId },
     });
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
+
     return this.issueTokens(user);
   }
 
