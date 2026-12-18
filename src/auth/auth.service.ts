@@ -10,6 +10,7 @@ import { Role } from '../generated/prisma/enums';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaClientKnownRequestError } from '../generated/prisma/internal/prismaNamespace';
 import { ACCESS_TOKEN_TTL_MS, REFRESH_TOKEN_TTL_MS } from './auth.ttl';
+import { AuthBusinessError } from './auth.errors';
 
 @Injectable()
 export class AuthService {
@@ -27,7 +28,10 @@ export class AuthService {
     } catch (error) {
       if (error instanceof PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
-          throw new ConflictException('This email is already used');
+          throw new ConflictException({
+            message: 'This email is already used',
+            businessError: AuthBusinessError.EmailTaken,
+          });
         }
       }
 
@@ -38,11 +42,17 @@ export class AuthService {
   async login(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException({
+        message: 'Invalid email or password',
+        businessError: AuthBusinessError.InvalidCredentials,
+      });
     }
     const match = await bcrypt.compare(password, user.password);
     if (!match) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException({
+        message: 'Invalid email or password',
+        businessError: AuthBusinessError.InvalidCredentials,
+      });
     }
 
     return this.issueTokens(user);
@@ -55,14 +65,20 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new UnauthorizedException('User not found');
+      throw new UnauthorizedException({
+        message: 'User not found',
+        businessError: AuthBusinessError.UserNotFound,
+      });
     }
     return user;
   }
 
   async refresh(token: string | undefined) {
     if (!token) {
-      throw new UnauthorizedException('Not authenticated');
+      throw new UnauthorizedException({
+        message: 'Not authenticated',
+        businessError: AuthBusinessError.NotAuthenticated,
+      });
     }
 
     const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -72,12 +88,18 @@ export class AuthService {
 
     // A: unknown token
     if (!stored) {
-      throw new UnauthorizedException('Invalid token');
+      throw new UnauthorizedException({
+        message: 'Invalid token',
+        businessError: AuthBusinessError.InvalidToken,
+      });
     }
 
     // B: expired
     if (stored.expiresAt < new Date()) {
-      throw new UnauthorizedException('Invalid token');
+      throw new UnauthorizedException({
+        message: 'Invalid token',
+        businessError: AuthBusinessError.InvalidToken,
+      });
     }
 
     // C: reuse of an already-revoked refresh → kill all sessions
@@ -86,7 +108,10 @@ export class AuthService {
         where: { userId: stored.userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      throw new UnauthorizedException('Invalid token');
+      throw new UnauthorizedException({
+        message: 'Invalid token',
+        businessError: AuthBusinessError.InvalidToken,
+      });
     }
 
     // D: valid one-time refresh → rotate
@@ -99,7 +124,10 @@ export class AuthService {
       where: { id: stored.userId },
     });
     if (!user) {
-      throw new UnauthorizedException('User not found');
+      throw new UnauthorizedException({
+        message: 'User not found',
+        businessError: AuthBusinessError.UserNotFound,
+      });
     }
 
     return this.issueTokens(user);
