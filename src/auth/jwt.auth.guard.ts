@@ -2,10 +2,12 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
+import { AuthBusinessError } from './auth.errors';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -13,12 +15,15 @@ export class JwtAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const token = request.cookies?.access_token;
     if (!token) {
-      throw new UnauthorizedException('Not authenticated');
+      throw new UnauthorizedException({
+        message: 'Not authenticated',
+        businessError: AuthBusinessError.NotAuthenticated,
+      });
     }
 
     const secret = process.env.JWT_SECRET;
     if (!secret) {
-      throw new UnauthorizedException('JWT secret is not set');
+      throw new InternalServerErrorException('JWT secret is not set');
     }
 
     try {
@@ -30,7 +35,10 @@ export class JwtAuthGuard implements CanActivate {
       (request as Request & { user: typeof payload }).user = payload;
       return true;
     } catch {
-      throw new UnauthorizedException('Invalid token');
+      throw new UnauthorizedException({
+        message: 'Invalid token',
+        businessError: AuthBusinessError.InvalidToken,
+      });
     }
   }
 }

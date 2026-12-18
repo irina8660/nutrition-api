@@ -20,9 +20,7 @@ import {
   type LoginDto,
   type RegisterDto,
 } from './auth.schemas';
-
-const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000;
-const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+import { ACCESS_TOKEN_TTL_MS, REFRESH_TOKEN_TTL_MS } from './auth.ttl';
 
 /** Cross-site FE↔API (localhost / client-dev → api-dev): None + Secure required. */
 const ACCESS_TOKEN_COOKIE: CookieOptions = {
@@ -30,14 +28,14 @@ const ACCESS_TOKEN_COOKIE: CookieOptions = {
   httpOnly: true,
   sameSite: 'none',
   secure: true,
-  maxAge: ACCESS_TOKEN_MAX_AGE_MS,
+  maxAge: ACCESS_TOKEN_TTL_MS,
 };
 const REFRESH_TOKEN_COOKIE: CookieOptions = {
   path: '/',
   httpOnly: true,
   sameSite: 'none',
   secure: true,
-  maxAge: REFRESH_TOKEN_MAX_AGE_MS,
+  maxAge: REFRESH_TOKEN_TTL_MS,
 };
 
 @Controller('auth')
