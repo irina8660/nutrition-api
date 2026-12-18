@@ -9,6 +9,7 @@ import * as jwt from 'jsonwebtoken';
 import { Role } from '../generated/prisma/enums';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaClientKnownRequestError } from '../generated/prisma/internal/prismaNamespace';
+import { ACCESS_TOKEN_TTL_MS, REFRESH_TOKEN_TTL_MS } from './auth.ttl';
 
 @Injectable()
 export class AuthService {
@@ -129,11 +130,11 @@ export class AuthService {
     const accessToken = jwt.sign(
       { sub: user.id, email: user.email, role: user.role },
       SECRET,
-      { expiresIn: '15m' },
+      { expiresIn: Math.floor(ACCESS_TOKEN_TTL_MS / 1000) },
     );
     const refreshToken = randomBytes(32).toString('hex');
     const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
 
     await this.prisma.refreshToken.create({
       data: {
